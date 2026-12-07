@@ -10,6 +10,7 @@ import {
 } from "./core.mjs";
 import { TREES, ROCKS, STRUCTURES } from "./world.mjs";
 
+import { DIFFICULTIES, ENEMIES } from "./tactics.mjs";
 const $ = (id) => document.getElementById(id);
 const canvas = $("world");
 let renderer;
@@ -258,7 +259,16 @@ function banner(x, z, parent = scene) {
 }
 banner(-3.5, 6);
 banner(3.4, 6);
-function roof(x, y, z, w, d, parent = scene) {
+function roof(
+  x,
+  y,
+  z,
+  w,
+  d,
+  parent = scene,
+  color = 0x315575,
+  beamColor = 0x466e8a,
+) {
   // Triangular prism with its ridge along z.
   const shape = new T.Shape();
   shape.moveTo(-w / 2, 0);
@@ -272,7 +282,7 @@ function roof(x, y, z, w, d, parent = scene) {
     geoms.set(key, geo);
   }
   const geo = geoms.get(key);
-  const m = new T.Mesh(geo, mat(0x315575));
+  const m = new T.Mesh(geo, mat(color));
   m.castShadow = true;
   parent.add(m);
   for (let i = 0; i < 6; i++) {
@@ -281,7 +291,7 @@ function roof(x, y, z, w, d, parent = scene) {
         w * 0.73,
         0.065,
         0.09,
-        0x466e8a,
+        beamColor,
         x + side * w * 0.25,
         y + w * 0.25,
         z - d / 2 + (i * d) / 5,
@@ -328,7 +338,7 @@ function cottage(x, z, type) {
   for (const a of [-1.25, 1.25])
     for (const b of [-1.35, 1.35]) box(0.18, 2, 0.18, 0x775436, a, 1.15, b, g);
   box(0.8, 1.35, 0.12, 0x624b33, 0, 0.8, 1.4, g);
-  roof(0, 2, 0, 3.5, 3.4, g);
+  roof(0, 2, 0, 3.5, 3.4, g, type === "forge" ? 0xa36647 : 0x315575);
   if (type === "forge") {
     box(0.55, 2.5, 0.65, 0x817e69, 1, 2.5, -0.6, g);
     sphere(0.24, 0xf5ab53, 0.5, 0.5, 1.6, g);
@@ -336,8 +346,10 @@ function cottage(x, z, type) {
   } else banner(-1.7, 1.4, g);
   return g;
 }
-cottage(-9.7, 9, "barracks");
-cottage(-10.7, -1, "forge");
+const cottages = {
+  recruit: cottage(-9.7, 9, "barracks"),
+  forge: cottage(-10.7, -1, "forge"),
+};
 const tower = group(7, 0);
 function buildTower(level) {
   tower.clear();
@@ -347,7 +359,13 @@ function buildTower(level) {
         box(0.15, 0.55, 0.15, 0x90744c, x, 0.3, z, tower);
     return;
   }
-  const h = 2.8 + level * 0.5;
+  const h = 2.8 + Math.min(level, 6) * 0.3;
+  if (level >= 3) {
+    cylinder(0.95, 1.05, 1.6, 8, 0x939c86, 0, 0.8, 0, tower);
+  }
+  if (level >= 6) {
+    cylinder(0, 1.25, 1.3, 6, 0x315575, 0, h + 2.4, 0, tower);
+  }
   for (const x of [-0.7, 0.7])
     for (const z of [-0.7, 0.7])
       box(0.25, h, 0.25, 0x7d593a, x, h / 2, z, tower);
@@ -365,14 +383,26 @@ function buildTower(level) {
   banner(0.85, 0.4, tower);
 }
 buildTower(0);
-function character(type) {
+function character(type, variant = "raider") {
   const g = new T.Group(),
     body = new T.Group();
   g.add(body);
   g.userData.body = body;
   const enemy = type === "enemy",
     hero = type === "hero";
-  const cloth = enemy ? 0xae4d42 : hero ? 0x315e90 : 0x48799a,
+  const cloth = enemy
+      ? {
+          raider: 0xae4d42,
+          runner: 0xd08b39,
+          brute: 0x73665b,
+          shield: 0x823d3c,
+          archer: 0x6f547d,
+          sapper: 0x738144,
+          boss: 0x862e33,
+        }[variant] || 0xae4d42
+      : hero
+        ? 0x315e90
+        : 0x48799a,
     skin = 0xe6bc8c,
     metal = enemy ? 0x854d45 : 0x849da4;
   const left = box(0.23, 0.44, 0.28, 0x4e5143, -0.17, 0.23, 0, body),
@@ -382,7 +412,7 @@ function character(type) {
   box(0.62, 0.1, 0.39, 0x8a6f42, 0, 0.53, 0, body);
   sphere(0.34, skin, 0, 1.21, 0.015, body);
   if (enemy) {
-    cylinder(0.35, 0.34, 0.34, 7, 0xaf5045, 0, 1.4, 0, body);
+    cylinder(0.35, 0.34, 0.34, 7, cloth, 0, 1.4, 0, body);
     box(0.46, 0.22, 0.07, 0x573e38, 0, 1.29, 0.29, body);
     box(0.1, 0.45, 0.27, 0xd96d50, 0, 1.75, -0.08, body);
   } else {
@@ -418,6 +448,7 @@ function character(type) {
   } else if (enemy) {
     const sword = box(0.1, 0.7, 0.08, 0xb6bdb0, 0.48, 0.65, 0.27, body);
     sword.rotation.x = -0.5;
+    if (["archer", "sapper", "brute"].includes(variant)) sword.visible = false;
     cylinder(0.32, 0.32, 0.1, 6, 0x91453b, -0.51, 0.85, 0.08, body).rotation.z =
       Math.PI / 2;
   } else {
@@ -528,7 +559,8 @@ try {
     savedAt = Number.isFinite(raw.savedAt) ? raw.savedAt : Date.now();
   } else if (raw?.version === 1 || raw?.version === 2) saved = raw;
 } catch {}
-let game = new Game(null, Math.random, profile),
+let selectedDifficulty = saved?.difficulty || "normal";
+let game = new Game(null, Math.random, profile, selectedDifficulty),
   started = false,
   paused = false,
   menuOpen = true,
@@ -541,7 +573,9 @@ if (saved) $("continue").hidden = false;
 const enemyModels = new Map(),
   allyModels = new Map(),
   coinModels = new Map(),
-  arrowModels = new Map();
+  arrowModels = new Map(),
+  hazardModels = new Map(),
+  hostileModels = new Map();
 const particles = [];
 const particleGeo = new T.BoxGeometry(0.13, 0.13, 0.13);
 function burst(x, z, color, count = 9) {
@@ -560,9 +594,8 @@ function burst(x, z, color, count = 9) {
 }
 function announce(message) {
   $("announcement").textContent = message;
-  $("announcement").classList.add("show");
-  announceTimer = 3.2;
 }
+
 let audio = null,
   sound = false,
   pausedAt = 0;
@@ -614,13 +647,26 @@ function checkpoint() {
 }
 
 function start(resume = false) {
-  for (const map of [enemyModels, allyModels, coinModels, arrowModels]) {
+  for (const map of [
+    enemyModels,
+    allyModels,
+    coinModels,
+    arrowModels,
+    hazardModels,
+    hostileModels,
+  ]) {
     for (const m of map.values()) scene.remove(m);
     map.clear();
   }
   for (const p of particles) scene.remove(p.m);
   particles.length = 0;
-  game = new Game(resume ? saved : null, Math.random, profile);
+  game = new Game(
+    resume ? saved : null,
+    Math.random,
+    profile,
+    selectedDifficulty,
+  );
+  selectedDifficulty = game.difficulty;
   const offline = resume
     ? game.applyOffline(Math.max(0, (Date.now() - savedAt) / 1000))
     : 0;
@@ -644,6 +690,10 @@ function start(resume = false) {
   canvas.focus();
   last = performance.now();
 }
+$("difficulty").value = selectedDifficulty;
+$("difficulty").onchange = () => {
+  selectedDifficulty = $("difficulty").value;
+};
 $("play").onclick = () => start();
 $("continue").onclick = () => start(true);
 $("retry").onclick = () => start();
@@ -843,7 +893,7 @@ function syncWorld(dt) {
     enemyModels,
     game.enemies,
     (e) => {
-      const m = character("enemy");
+      const m = character("enemy", e.type);
       m.scale.setScalar(
         e.boss
           ? 2.4
@@ -857,6 +907,46 @@ function syncWorld(dt) {
         box(0.9, 0.35, 0.4, 0x69524a, 0, 1.0, 0, m.userData.body);
       if (e.type === "runner")
         box(0.12, 0.45, 0.12, 0xe4c583, 0, 1.9, -0.08, m.userData.body);
+      if (e.type === "shield") {
+        const shield = new T.Group();
+        box(0.86, 1, 0.17, 0x68423a, 0, 1, 0.43, shield);
+        box(0.68, 0.8, 0.19, 0xaab8ab, 0, 1, 0.44, shield);
+        box(0.12, 0.7, 0.21, 0xdbc270, 0, 1, 0.45, shield);
+        m.userData.body.add(shield);
+        m.userData.shield = shield;
+      }
+      if (e.type === "archer") {
+        const bow = new T.Mesh(
+          new T.TorusGeometry(0.35, 0.04, 4, 12, Math.PI),
+          mat(0xc9a56d),
+        );
+        bow.position.set(0.5, 0.9, 0.4);
+        m.userData.body.add(bow);
+        sphere(0.39, 0x63516f, 0, 1.52, -0.04, m.userData.body);
+        box(0.25, 0.55, 0.25, 0x5c4d39, 0, 0.8, -0.4, m.userData.body);
+      }
+      if (e.type === "sapper") {
+        cylinder(0.3, 0.4, 0.7, 7, 0xa2955c, 0, 0.85, -0.45, m.userData.body);
+        box(0.45, 0.24, 0.25, 0x9ca49a, 0.5, 0.9, 0.35, m.userData.body);
+        box(0.1, 0.8, 0.1, 0x9a7849, 0.5, 0.7, 0.35, m.userData.body);
+      }
+      if (e.type === "brute") {
+        box(0.45, 0.45, 0.45, 0x707c76, 0.6, 1, 0.4, m.userData.body);
+        box(0.12, 0.85, 0.12, 0x7d613d, 0.6, 0.6, 0.4, m.userData.body);
+      }
+      if (e.boss) {
+        for (const x of [-0.5, 0.5])
+          box(0.45, 0.3, 0.5, 0xa48b51, x, 1, 0.02, m.userData.body);
+        cylinder(0, 0.35, 0.5, 5, 0xedc56d, 0, 1.9, 0, m.userData.body);
+      }
+      const stun = new T.Group();
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2;
+        sphere(0.08, 0xffdb76, Math.cos(a) * 0.5, 2.1, Math.sin(a) * 0.5, stun);
+      }
+      m.add(stun);
+      m.userData.stun = stun;
+      stun.visible = false;
       const bar = new T.Group();
       bar.name = "health";
       bar.position.y = e.boss ? 2.1 : 1.9;
@@ -870,13 +960,20 @@ function syncWorld(dt) {
     },
     (m, e) => {
       m.position.set(e.x, 0, e.z);
-      m.rotation.y = Math.atan2(-e.x, 11 - e.z);
+      m.rotation.y = e.facing ?? Math.atan2(-e.x, 11 - e.z);
+      if (m.userData.shield)
+        m.userData.shield.rotation.x = e.stun > 0 || e.recover > 0 ? 1.1 : 0;
+      if (m.userData.stun) {
+        m.userData.stun.visible = e.stun > 0;
+        m.userData.stun.rotation.y = animTime * 5;
+      }
       m.userData.body.position.y =
         Math.abs(Math.sin(animTime * 8 + e.id)) * 0.09;
       m.userData.legs.forEach(
         (l, i) =>
           (l.rotation.x = Math.sin(animTime * 8 + e.id + i * Math.PI) * 0.3),
       );
+      m.userData.health.parent.visible = e.boss || e.hp < e.maxHp;
       m.userData.health.scale.x = Math.max(0.001, e.hp / e.maxHp);
       m.userData.health.position.x = -(1 - e.hp / e.maxHp) * 0.46;
       m.userData.body.scale.setScalar(e.flash > 0 ? 1.09 : 1);
@@ -919,7 +1016,11 @@ function syncWorld(dt) {
       return g;
     },
     (m, p) => {
-      m.position.set(p.x, p.source === "tower" ? 3 : 1, p.z);
+      m.position.set(
+        p.x,
+        p.source === "tower" ? 3.8 + Math.min(game.upgrades.tower, 6) * 0.3 : 1,
+        p.z,
+      );
       m.scale.setScalar(p.source === "ballista" ? 2 : 1);
       const e = game.enemies.find((e) => e.id === p.target);
       if (e) m.rotation.y = Math.atan2(e.x - p.x, e.z - p.z);
@@ -939,6 +1040,7 @@ function syncWorld(dt) {
       scene.remove(particles[i].m);
       particles.splice(i, 1);
     }
+  syncThreats();
   BUILDINGS.forEach(drawPad);
 }
 function updateUI() {
@@ -952,6 +1054,7 @@ function updateUI() {
     game.phase === "ready"
       ? `PROX. OLEADA EN ${Math.max(0, Math.ceil(game.wait))}s`
       : `OLEADA ${game.wave} · ${game.enemies.length + game.spawnLeft} ENEMIGOS`;
+  $("wave").title = game.waveInfo.name + ": " + game.waveInfo.tip;
   $("wave-count").textContent =
     `${String(game.wave || 1).padStart(2, "0")} / ∞`;
   $("early-wave").hidden = game.phase !== "ready";
@@ -976,11 +1079,10 @@ function updateUI() {
   $("context").hidden = !pad;
   if (pad) {
     const paid = game.deposit.id === pad.id ? game.deposit.paid : 0;
-    $("context-name").textContent = pad.name + " · " + pad.description;
+    $("context-name").textContent =
+      `${pad.name} · Nv. ${game.upgrades[pad.id] + 1}`;
     $("context-detail").textContent =
-      game.gold > 0
-        ? "Quédate en la zona para invertir oro"
-        : `Necesitas ${fmt(game.cost(pad) - paid)} monedas más`;
+      `${fmt(paid)} / ${fmt(game.cost(pad))} oro`;
     $("deposit-progress").style.width = (paid / game.cost(pad)) * 100 + "%";
   }
   const targetPad = BUILDINGS.find((b) => b.id === selectedGoal);
@@ -1067,13 +1169,10 @@ function events() {
       scene.add(effect);
       particles.push({ m: effect, vx: 0, vz: 0, vy: 0, life: 1, shock: true });
     }
-    if (e.type === "wave") {
-      announce(
-        e.wave === 5
-          ? "Última oleada · El señor carmesí"
-          : `Oleada ${e.wave} · A las armas`,
-      );
-    }
+    if (e.type === "wave") announce(`Oleada ${e.wave}: ${game.waveInfo.name}`);
+    if (e.type === "blocked") burst(e.x, e.z, 0xa7ccd0, 3);
+    if (e.type === "rage") burst(e.x, e.z, 0xe68c47, 16);
+    if (e.type === "sabotage") burst(e.x, e.z, 0xd4ac46, 10);
     if (e.type === "clear") {
       announce(`Oleada ${e.wave} superada · +${fmt(e.reward)} oro`);
       checkpoint();
@@ -1087,7 +1186,7 @@ function events() {
     }
     if (e.type === "achievement") {
       $("achievement-toast").textContent = "🏆 " + e.name;
-      $("achievement-toast").classList.add("show");
+      $("kingdom").classList.add("earned-flash");
       achievementTimer = 4;
       checkpoint();
     }
@@ -1097,6 +1196,91 @@ function events() {
   }
   game.events = [];
 }
+// Shared meshes make attack telegraphs readable without adding text popups.
+const dangerCircle = new T.CircleGeometry(1, 40),
+  dangerRing = new T.RingGeometry(0.94, 1, 40),
+  dangerPlane = new T.PlaneGeometry(1, 1);
+const dangerMaterials = new Map();
+function dangerMaterial(kind, outline = false) {
+  const key = kind + "-" + outline;
+  if (!dangerMaterials.has(key))
+    dangerMaterials.set(
+      key,
+      new T.MeshBasicMaterial({
+        color:
+          kind === "sabotage"
+            ? 0xeac254
+            : kind === "summon"
+              ? 0xa9a4ed
+              : 0xf26448,
+        transparent: true,
+        opacity: outline ? 0.85 : 0.22,
+        depthWrite: false,
+        side: T.DoubleSide,
+      }),
+    );
+  return dangerMaterials.get(key);
+}
+function syncThreats() {
+  sync(
+    hazardModels,
+    game.hazards,
+    (h) => {
+      const g = new T.Group(),
+        line = h.kind === "charge" || h.kind === "shot";
+      const fill = new T.Mesh(
+        line ? dangerPlane : dangerCircle,
+        dangerMaterial(h.kind),
+      );
+      fill.rotation.x = -Math.PI / 2;
+      g.add(fill);
+      if (!line) {
+        const edge = new T.Mesh(dangerRing, dangerMaterial(h.kind, true));
+        edge.rotation.x = -Math.PI / 2;
+        g.add(edge);
+      }
+      g.userData.fill = fill;
+      return g;
+    },
+    (m, h) => {
+      const line = h.kind === "charge" || h.kind === "shot";
+      if (line) {
+        const dx = h.x - h.ox,
+          dz = h.z - h.oz,
+          d = Math.max(0.01, Math.hypot(dx, dz)),
+          length = h.kind === "charge" ? Math.min(8, d + 1) : d;
+        m.position.set(
+          h.ox + ((dx / d) * length) / 2,
+          0.095,
+          h.oz + ((dz / d) * length) / 2,
+        );
+        m.rotation.y = Math.atan2(dx, dz);
+        m.scale.set(h.kind === "shot" ? 0.18 : h.r * 2, 1, length);
+      } else {
+        m.position.set(h.x, 0.09, h.z);
+        m.scale.set(h.r, 1, h.r);
+      }
+      const progress = 1 - h.remaining / h.total;
+      m.userData.fill.material.opacity = 0.12 + progress * 0.27;
+      if (!line) m.userData.fill.scale.setScalar(Math.max(0.15, progress));
+    },
+  );
+  sync(
+    hostileModels,
+    game.hostileShots,
+    () => {
+      const g = new T.Group();
+      box(0.09, 0.09, 0.75, 0xf5a27c, 0, 0, 0, g);
+      sphere(0.12, 0xde6046, 0, 0, 0.42, g);
+      return g;
+    },
+    (m, p) => {
+      m.position.set(p.x, 1, p.z);
+      m.rotation.y = Math.atan2(p.vx, p.vz);
+    },
+  );
+}
+const adornments = new Map();
 const extraStructures = new Map();
 let structureKey = "";
 function refreshStructures() {
@@ -1104,6 +1288,38 @@ function refreshStructures() {
   if (key === structureKey) return;
   structureKey = key;
   buildTower(game.upgrades.tower);
+  for (const id of ["recruit", "forge"]) {
+    const b = STRUCTURES[id];
+    let g = adornments.get(id);
+    if (g) g.clear();
+    else {
+      g = group(b.x, b.z);
+      adornments.set(id, g);
+    }
+    const level = game.upgrades[id];
+    if (id === "recruit" && level > 0) {
+      for (const x of [-0.8, 0.8]) {
+        const target = cylinder(0.32, 0.32, 0.12, 12, 0xdfd0a1, x, 0.9, 1.6, g);
+        target.rotation.x = Math.PI / 2;
+        const bull = cylinder(0.13, 0.13, 0.14, 10, 0x9f4e3b, x, 0.9, 1.68, g);
+        bull.rotation.x = Math.PI / 2;
+        box(0.1, 0.8, 0.1, 0x765437, x, 0.4, 1.55, g);
+      }
+    }
+    if (id === "forge" && level > 0) {
+      sphere(0.18, 0xed9e4b, 0.4, 0.6, 1.5, g);
+      if (level >= 3) {
+        box(0.5, 2, 0.55, 0x747e72, -1, 2.4, -0.7, g);
+        for (const x of [-0.6, 0, 0.6]) sphere(0.12, 0x9cd4d2, x, 0.6, 1.6, g);
+      }
+    }
+    if (level >= 3) banner(-1.5, -1, g);
+    if (level >= 6) {
+      for (const x of [-1.4, 1.4])
+        box(0.25, 1.8, 0.25, 0xaab39d, x, 0.9, -1.2, g);
+      box(2.9, 0.15, 0.25, 0xc0ad75, 0, 1.85, -1.2, g);
+    }
+  }
   for (const [id, b] of Object.entries(STRUCTURES)) {
     if (b.always || id === "tower") continue;
     let g = extraStructures.get(id);
@@ -1121,7 +1337,22 @@ function refreshStructures() {
     if (id === "speed") {
       for (const x of [-1.2, 1.2])
         for (const z of [-1.1, 1.1]) box(0.16, 1.9, 0.16, 0x86603f, x, 1, z, g);
-      roof(0, 2, 0, 3.2, 3.2, g);
+      roof(0, 2, 0, 3.2, 3.2, g, 0xa48d55, 0x8e7045);
+      const horses = level >= 3 ? 2 : 1;
+      for (let i = 0; i < horses; i++) {
+        const h = new T.Group();
+        h.position.set(i ? -0.65 : 0.35, 0, 0);
+        g.add(h);
+        const coat = i ? 0xb7ac91 : 0x8d6347;
+        box(0.45, 0.6, 0.95, coat, 0, 0.9, 0, h);
+        for (const x of [-0.17, 0.17])
+          for (const z of [-0.32, 0.32])
+            box(0.1, 0.55, 0.12, 0x614d39, x, 0.35, z, h);
+        const neck = box(0.25, 0.55, 0.25, coat, 0, 1.3, 0.3, h);
+        neck.rotation.x = -0.3;
+        box(0.28, 0.3, 0.5, coat, 0, 1.6, 0.48, h);
+        box(0.1, 0.1, 0.25, 0x493f32, 0, 1.75, 0.32, h);
+      }
       box(2.5, 0.7, 0.15, 0x9e7547, 0, 0.5, -1.2, g);
       for (let i = 0; i < 3; i++) {
         box(0.5, 0.4, 0.7, 0xd4b565, -0.8 + i * 0.75, 0.35, 0.3, g);
@@ -1139,7 +1370,7 @@ function refreshStructures() {
       sphere(0.24, 0xedc56d, 0.9, 0.5, 0.7, g);
     } else if (id === "infirmary") {
       box(2.6, 1.1, 2.4, 0xe5dcbb, 0, 0.65, 0, g);
-      roof(0, 1.2, 0, 3, 2.8, g);
+      roof(0, 1.2, 0, 3, 2.8, g, 0xd5d4b8, 0x749067);
       box(0.7, 0.19, 0.09, 0xd0e0b7, 0, 1.5, 1.45, g);
       box(0.19, 0.7, 0.1, 0xd0e0b7, 0, 1.5, 1.46, g);
     } else if (id === "ballista") {
@@ -1158,6 +1389,51 @@ function refreshStructures() {
         box(0.6, 0.12, 0.65, 0xbda361, x, 0.8, 0, g);
       }
       banner(-1, 1, g);
+      if (level >= 3) {
+        for (const x of [-1, 1]) box(0.12, 2, 0.12, 0x8a6c45, x, 1, -0.8, g);
+        roof(0, 2.1, 0, 2.6, 2, g, 0xc39449, 0x927143);
+      }
+    }
+    if (level >= 3) {
+      if (id === "mine") {
+        box(0.95, 0.5, 0.75, 0x76563b, 0, 0.45, 1.5, g);
+        for (const x of [-0.55, 0.55])
+          cylinder(0.2, 0.2, 0.1, 8, 0x565c55, x, 0.2, 1.5, g).rotation.z =
+            Math.PI / 2;
+        for (let i = 0; i < 4; i++)
+          sphere(
+            0.16,
+            0xe9bd58,
+            ((i % 2) - 0.5) * 0.4,
+            0.8,
+            1.4 + Math.floor(i / 2) * 0.3,
+            g,
+          );
+      }
+      if (id === "infirmary") {
+        for (const x of [-0.7, 0.7])
+          box(0.45, 0.3, 0.9, 0xe8dbc4, x, 0.35, 0.3, g);
+      }
+      if (id === "ballista") {
+        box(2.2, 0.12, 0.4, 0x98a9a2, 0, 1.15, -0.5, g);
+        box(0.4, 0.1, 1.8, 0x788b89, 0, 0.82, 0, g);
+      }
+    }
+    if (level >= 6) {
+      if (id === "mine") {
+        for (const x of [-1.2, 1.2])
+          box(0.2, 2.6, 0.2, 0x886641, x, 1.3, 0.5, g);
+        box(2.6, 0.2, 0.25, 0xaf8f53, 0, 2.6, 0.5, g);
+        cylinder(0.3, 0.3, 0.15, 10, 0x576a60, 0, 2.3, 0.6, g).rotation.x =
+          Math.PI / 2;
+      }
+      if (id === "infirmary") banner(1.3, -1, g);
+      if (id === "ballista") box(2.4, 0.12, 0.14, 0xcab978, 0, 1.4, -0.3, g);
+    }
+    if (id === "mine") {
+      const alert = sphere(0.17, 0xe46c43, 0, 2.8, 0, g);
+      alert.visible = false;
+      g.userData.alert = alert;
     }
     for (let i = 0; i < Math.min(5, level); i++)
       sphere(0.09, 0xedc56d, -0.6 + i * 0.3, 0.25, 1.3, g);
@@ -1206,7 +1482,7 @@ function renderKingdom() {
     .forEach((b) =>
       b.setAttribute("aria-selected", String(b.dataset.tab === currentTab)),
     );
-  for (const id of ["buildings", "achievements", "dynasty"])
+  for (const id of ["buildings", "achievements", "dynasty", "enemies"])
     $("panel-" + id).hidden = currentTab !== id;
   $("kingdom-stats").textContent =
     `${fmt(game.gold)} oro · ${game.speed.toFixed(1)} m/s · ${fmt(game.mineRate * 60)} oro/min · ${profile.crowns} coronas`;
@@ -1246,6 +1522,7 @@ function renderKingdom() {
     row.append(title, desc);
     $("achievement-list").append(row);
   }
+  $("wave-guide").textContent = game.waveInfo.name + ". " + game.waveInfo.tip;
   $("dynasty-balance").textContent =
     `${profile.crowns} coronas · ${profile.prestiges} dinastías`;
   $("prestige-info").textContent =
@@ -1364,7 +1641,7 @@ function frame(now) {
   if (started) updateUI();
   if (achievementTimer > 0) {
     achievementTimer -= dt;
-    if (achievementTimer <= 0) $("achievement-toast").classList.remove("show");
+    if (achievementTimer <= 0) $("kingdom").classList.remove("earned-flash");
   }
   const goal = BUILDINGS.find((b) => b.id === selectedGoal);
   goalRing.visible = !!goal;
@@ -1372,6 +1649,10 @@ function frame(now) {
     goalRing.position.set(goal.x, 0.09, goal.z);
     goalRing.material.opacity = 0.6 + Math.sin(animTime * 4) * 0.3;
   }
+  const mine = extraStructures.get("mine");
+  if (mine?.userData.alert)
+    mine.userData.alert.visible =
+      game.mineDisabled > 0 && Math.sin(animTime * 8) > 0;
   chestModels.forEach((m, id) => {
     m.visible = !game.chests.find((c) => c.id === id)?.open;
     m.rotation.y = Math.sin(animTime * 0.6) * 0.1;

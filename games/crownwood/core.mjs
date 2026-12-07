@@ -6,6 +6,7 @@ import {
   lineClear,
   Navigation,
 } from "./world.mjs";
+import { DIFFICULTIES, WAVE_TYPES, ENEMIES, tickTactics } from "./tactics.mjs";
 export const SAVE_KEY = "fake-ad-games.crownwood.v1";
 export const PROFILE_KEY = "fake-ad-games.crownwood.dynasty.v1";
 export const MAX_WAVES = Infinity;
@@ -202,8 +203,18 @@ export function normalizeProfile(p = {}) {
   };
 }
 export class Game {
-  constructor(saved = null, random = Math.random, profile = {}) {
+  constructor(
+    saved = null,
+    random = Math.random,
+    profile = {},
+    difficulty = "normal",
+  ) {
     this.random = random;
+    this.difficulty = DIFFICULTIES[difficulty] ? difficulty : "normal";
+    this.hazards = [];
+    this.hostileShots = [];
+    this.mineDisabled = 0;
+    this.waveVariant = "patrol";
     this.legacy = normalizeProfile(profile);
     this.unlocked = new Set(this.legacy.unlocked);
     this.time = 0;
@@ -260,6 +271,12 @@ export class Game {
       }
     this.checkAchievements();
   }
+  get difficultySettings() {
+    return DIFFICULTIES[this.difficulty];
+  }
+  get waveInfo() {
+    return WAVE_TYPES.find((w) => w.id === this.waveVariant) || WAVE_TYPES[0];
+  }
   get speed() {
     return (
       6.8 * (1 + 0.12 * this.upgrades.speed + 0.05 * this.legacy.upgrades.pace)
@@ -315,6 +332,8 @@ export class Game {
     this.enemyNav = new Navigation(this.obstacles);
     this.enemyNav.setTarget({ x: 0, z: 11 });
     this.allyNav = new Navigation(this.obstacles);
+    this.mineNav = new Navigation(this.obstacles);
+    this.mineNav.setTarget({ x: -7, z: -13 });
   }
   unstickBodies() {
     for (const body of [this.player, ...this.allies, ...this.enemies])
@@ -372,50 +391,69 @@ export class Game {
     if (bonus) this.stats.earlyGold += this.earn(bonus, "early");
     this.wave++;
     this.phase = "battle";
-    this.waveTotal = Math.min(32, 6 + this.wave * 2);
+    this.waveVariant = WAVE_TYPES[(this.wave - 1) % WAVE_TYPES.length].id;
+    this.waveTotal = Math.max(
+      6,
+      Math.min(36, 6 + this.wave * 2 + this.difficultySettings.count),
+    );
     this.spawnLeft = this.waveTotal;
     this.spawnTime = 0;
-    this.emit("wave", { wave: this.wave, bonus });
+    this.emit("wave", { wave: this.wave, bonus, variant: this.waveVariant });
     return true;
   }
   spawnEnemy(boss = false, type = null) {
+    const pool = this.waveInfo.pool;
     type = boss
       ? "boss"
       : type ||
-        (this.wave >= 3 && this.spawnLeft % 5 === 0
-          ? "brute"
-          : this.wave >= 2 && this.spawnLeft % 3 === 0
-            ? "runner"
-            : "raider");
-    const scale = 1.09 ** Math.min(150, Math.max(0, this.wave - 1)),
-      hp = Math.round(
-        (type === "boss"
-          ? 330
-          : type === "brute"
-            ? 70
-            : type === "runner"
-              ? 20
-              : 28) * scale,
-      );
+        pool[(this.waveTotal - this.spawnLeft) % pool.length] ||
+        "raider";
+    const spec = ENEMIES[type] || ENEMIES.raider;
+    // HP grows gently. Composition and attack windows provide the extra challenge.
+    const hp = Math.round(
+      spec.hp * 1.045 ** Math.min(120, Math.max(0, this.wave - 1)),
+    );
+    const flank = this.waveVariant === "flank";
     const e = {
       id: this.nextId++,
       type,
       boss: type === "boss",
-      x: (this.random() - 0.5) * 13,
-      z: -30 - this.random() * 3,
+      x: flank ? (this.spawnLeft % 2 ? 13 : -13) : (this.random() - 0.5) * 13,
+      z: flank ? -20 - this.random() * 4 : -30 - this.random() * 3,
       hp,
       maxHp: hp,
       speed:
-        type === "boss"
+        spec.speed *
+        (this.difficulty === "hard"
           ? 1.1
-          : type === "brute"
-            ? 1.25
-            : type === "runner"
-              ? 2.8
-              : 1.7 + 0.025 * this.wave,
+          : this.difficulty === "relaxed"
+            ? 0.9
+            : 1),
       attack: 0,
       flash: 0,
+      facing: 0,
+      stun: 0,
+      recover: 0,
+      cooldown: type === "boss" ? 1 : 1 + this.random(),
+      warning: null,
+      charge: null,
+      pattern: 0,
+      summoned: 0,
     };
+    if (blocked(e, 0.4, this.obstacles)) {
+      const entry = flank
+        ? [-20, -22, -24, -26]
+            .map((z) => ({ x: e.x, z }))
+            .find((p) => !blocked(p, 0.45, this.obstacles))
+        : null;
+      if (entry) {
+        e.x = entry.x;
+        e.z = entry.z;
+      } else {
+        e.x = 0;
+        e.z = -30;
+      }
+    }
     this.enemies.push(e);
     return e;
   }
@@ -450,17 +488,186 @@ export class Game {
     });
     this.emit("shoot", { x: from.x, z: from.z, source });
   }
-  damage(e, n) {
+  damage(e, n, from = null, kind = "direct") {
+    if (
+      e.type === "shield" &&
+      kind === "arrow" &&
+      from &&
+      !(e.stun > 0) &&
+      !(e.recover > 0)
+    ) {
+      const d = Math.max(0.01, distance(e, from));
+      const dot =
+        ((from.x - e.x) * Math.sin(e.facing || 0) +
+          (from.z - e.z) * Math.cos(e.facing || 0)) /
+        d;
+      if (dot > 0.2) {
+        n *= 0.25;
+        this.emit("blocked", { x: e.x, z: e.z });
+      }
+    }
     e.hp -= n;
     e.flash = 0.12;
     this.emit("hit", { x: e.x, z: e.z, amount: n, boss: e.boss });
+  }
+  moveActor(body, dx, dz, r = 0.35) {
+    moveBody(body, dx, dz, r, this.obstacles);
+  }
+  canShoot(from, to) {
+    return lineClear(
+      from,
+      to,
+      this.arrowObstacles.filter((b) => !blocked(from, 0.05, [b])),
+    );
+  }
+  hitPlayer(amount) {
+    if (this.player.invulnerable > 0 || this.over) return false;
+    this.player.hp -= amount * this.difficultySettings.damage;
+    this.player.invulnerable = 0.65;
+    this.emit("hurt");
+    return true;
+  }
+  warn(e, kind, seconds, target, r) {
+    const h = {
+      id: this.nextId++,
+      source: e.id,
+      kind,
+      x: target.x,
+      z: target.z,
+      ox: e.x,
+      oz: e.z,
+      r,
+      remaining: seconds * this.difficultySettings.pace,
+      total: seconds * this.difficultySettings.pace,
+    };
+    this.hazards.push(h);
+    e.warning = h.id;
+    this.emit("warning", { kind, x: h.x, z: h.z });
+    return h;
+  }
+  tickHazards(dt) {
+    const fired = [];
+    for (const h of this.hazards) {
+      const source = this.enemies.find((e) => e.id === h.source && e.hp > 0);
+      if (!source || source.stun > 0) {
+        h.dead = true;
+        if (source) source.warning = null;
+        continue;
+      }
+      h.remaining -= dt;
+      if (h.remaining > 0) continue;
+      h.dead = true;
+      source.warning = null;
+      fired.push([h, source]);
+    }
+    this.hazards = this.hazards.filter((h) => !h.dead);
+    for (const [h, e] of fired) {
+      if (h.kind === "shot") {
+        const dx = h.x - e.x,
+          dz = h.z - e.z,
+          d = Math.max(0.01, Math.hypot(dx, dz)),
+          speed = this.difficultySettings.missileSpeed;
+        this.hostileShots.push({
+          id: this.nextId++,
+          x: e.x,
+          z: e.z,
+          vx: (dx / d) * speed,
+          vz: (dz / d) * speed,
+          life: 4,
+          damage: 11,
+          ignore: this.arrowObstacles
+            .filter((b) => blocked(e, 0.05, [b]))
+            .map((b) => b.id),
+        });
+        e.recover = 0.35;
+      } else if (h.kind === "charge") {
+        const dx = h.x - e.x,
+          dz = h.z - e.z,
+          d = Math.max(0.01, Math.hypot(dx, dz));
+        e.facing = Math.atan2(dx, dz);
+        e.charge = {
+          dx: dx / d,
+          dz: dz / d,
+          left: Math.min(d + 1, 8),
+          hit: false,
+        };
+      } else if (h.kind === "summon") {
+        const count = Math.min(
+          2,
+          38 - this.enemies.length,
+          6 - (e.summoned || 0),
+        );
+        for (let i = 0; i < count; i++) {
+          const add = this.spawnEnemy(false, i % 2 ? "shield" : "runner");
+          add.x = e.x + (i ? 1.4 : -1.4);
+          add.z = e.z - 0.8;
+          this.waveTotal++;
+        }
+        e.summoned = (e.summoned || 0) + count;
+        this.unstickBodies();
+        e.recover = 1;
+      } else if (h.kind === "sabotage") {
+        this.mineDisabled = 8;
+        e.recover = 0.8;
+        this.emit("sabotage", { x: h.x, z: h.z });
+      } else {
+        if (distance(this.player, h) < h.r + 0.4)
+          this.hitPlayer(h.kind === "melee" ? 10 : h.kind === "slam" ? 24 : 16);
+        if (distance({ x: 0, z: 11 }, h) < h.r && h.kind !== "melee") {
+          this.hp -= 5 * this.difficultySettings.damage;
+          this.emit("baseHit");
+        }
+        e.recover = h.kind === "melee" ? 1.2 : 1.8;
+        this.emit("explosion", { x: h.x, z: h.z });
+      }
+    }
+    for (const p of this.hostileShots) {
+      p.life -= dt;
+      const next = { x: p.x + p.vx * dt, z: p.z + p.vz * dt };
+      if (
+        !lineClear(
+          p,
+          next,
+          this.arrowObstacles.filter((b) => !p.ignore?.includes(b.id)),
+        )
+      ) {
+        p.dead = true;
+        continue;
+      }
+      // Fixed aim: shots never home in after being fired.
+      const dx = next.x - p.x,
+        dz = next.z - p.z,
+        t = Math.max(
+          0,
+          Math.min(
+            1,
+            ((this.player.x - p.x) * dx + (this.player.z - p.z) * dz) /
+              (dx * dx + dz * dz || 1),
+          ),
+        );
+      if (
+        Math.hypot(this.player.x - p.x - dx * t, this.player.z - p.z - dz * t) <
+        0.55
+      ) {
+        this.hitPlayer(p.damage);
+        p.dead = true;
+      }
+      p.x = next.x;
+      p.z = next.z;
+    }
+    this.hostileShots = this.hostileShots.filter((p) => !p.dead && p.life > 0);
   }
   ability() {
     if (this.cooldown > 0 || this.over) return false;
     this.cooldown = 12;
     for (const e of this.enemies)
       if (e.hp > 0 && distance(e, this.player) < 9) {
-        this.damage(e, 40 * this.damageMultiplier);
+        this.damage(e, 40 * this.damageMultiplier, this.player, "ability");
+        e.stun = e.boss ? 0.8 : 1.6;
+        e.warning = null;
+        e.charge = null;
+        e.recover = Math.max(e.recover || 0, 1.2);
+        this.hazards = this.hazards.filter((h) => h.source !== e.id);
         const d = Math.max(0.1, distance(e, this.player));
         moveBody(
           e,
@@ -590,13 +797,16 @@ export class Game {
         }
       }
     }
+    this.mineDisabled = Math.max(0, this.mineDisabled - dt);
+    this.tickHazards(dt);
     for (const e of this.enemies) {
       if (e.hp <= 0) continue;
       e.flash = Math.max(0, e.flash - dt);
       e.attack -= dt;
+      if (tickTactics(this, e, dt)) continue;
       if (distance(e, this.player) < (e.boss ? 1.7 : 1.12)) {
         if (e.attack <= 0 && this.player.invulnerable === 0) {
-          this.player.hp -= e.boss ? 22 : e.type === "brute" ? 13 : 7;
+          this.hitPlayer(e.boss ? 22 : e.type === "brute" ? 13 : 7);
           this.player.invulnerable = 0.65;
           e.attack = 1;
           this.emit("hurt");
@@ -611,7 +821,9 @@ export class Game {
           e.boss ? 0.48 : 0.35,
         );
       else if (e.attack <= 0) {
-        this.hp -= e.boss ? 16 : e.type === "brute" ? 7 : 4;
+        this.hp -=
+          (e.boss ? 16 : e.type === "brute" ? 7 : 4) *
+          this.difficultySettings.damage;
         e.attack = 1.4;
         this.emit("baseHit");
       }
@@ -655,11 +867,16 @@ export class Game {
         continue;
       }
       if (d < p.speed * dt + 0.3) {
-        this.damage(e, p.damage);
+        this.damage(
+          e,
+          p.damage,
+          p,
+          p.source === "ballista" ? "explosive" : "arrow",
+        );
         if (p.source === "ballista") {
           for (const other of this.enemies)
             if (other !== e && other.hp > 0 && distance(other, e) < 2.5)
-              this.damage(other, p.damage * 0.55);
+              this.damage(other, p.damage * 0.55, p, "explosive");
           this.emit("explosion", { x: e.x, z: e.z });
         }
         p.dead = true;
@@ -702,7 +919,7 @@ export class Game {
         const value = this.earn(c.value, "chest");
         this.emit("chest", { x: c.x, z: c.z, value });
       }
-    if (this.upgrades.mine) {
+    if (this.upgrades.mine && this.mineDisabled <= 0) {
       this.treasury = Math.min(
         this.treasuryCap,
         Math.round((this.treasury + this.mineRate * dt) * 1e9) / 1e9,
@@ -740,7 +957,7 @@ export class Game {
       if (this.spawnLeft > 0 && this.spawnTime <= 0) {
         this.spawnEnemy(this.wave % 5 === 0 && this.spawnLeft === 1);
         this.spawnLeft--;
-        this.spawnTime = 0.9;
+        this.spawnTime = 0.9 * this.difficultySettings.pace;
       }
       if (this.spawnLeft === 0 && this.enemies.length === 0) {
         this.stats.cleared = this.wave;
@@ -764,9 +981,14 @@ export class Game {
     if (!Number.isFinite(seconds) || seconds < 60 || !this.upgrades.mine)
       return 0;
     const before = this.treasury;
+    const productiveSeconds = Math.max(
+      0,
+      Math.min(seconds, 7200) - this.mineDisabled,
+    );
+    this.mineDisabled = Math.max(0, this.mineDisabled - seconds);
     this.treasury = Math.min(
       this.treasuryCap,
-      this.treasury + Math.floor(Math.min(seconds, 7200) * this.mineRate + 1e-5),
+      this.treasury + Math.floor(productiveSeconds * this.mineRate + 1e-5),
     );
     return this.treasury - before;
   }
@@ -783,6 +1005,11 @@ export class Game {
     return JSON.parse(
       JSON.stringify({
         version: 2,
+        difficulty: this.difficulty,
+        waveVariant: this.waveVariant,
+        hazards: this.hazards,
+        hostileShots: this.hostileShots,
+        mineDisabled: this.mineDisabled,
         time: this.time,
         gold: this.gold,
         hp: this.hp,
@@ -815,6 +1042,38 @@ export class Game {
     );
   }
   restore(s) {
+    this.difficulty = DIFFICULTIES[s.difficulty]
+      ? s.difficulty
+      : this.difficulty;
+    this.waveVariant = WAVE_TYPES.some((w) => w.id === s.waveVariant)
+      ? s.waveVariant
+      : WAVE_TYPES[Math.max(0, Math.floor(finite(s.wave, 0, 10000)) - 1) % 5]
+          .id;
+    this.mineDisabled = finite(s.mineDisabled, 0, 60);
+    this.hazards = Array.isArray(s.hazards)
+      ? s.hazards
+          .filter(
+            (h) =>
+              h &&
+              Number.isFinite(h.remaining) &&
+              Number.isFinite(h.x) &&
+              Number.isFinite(h.z),
+          )
+          .slice(0, 64)
+      : [];
+    this.hostileShots = Array.isArray(s.hostileShots)
+      ? s.hostileShots
+          .filter(
+            (p) =>
+              p &&
+              Number.isFinite(p.vx) &&
+              Number.isFinite(p.vz) &&
+              Number.isFinite(p.x) &&
+              Number.isFinite(p.z) &&
+              Number.isFinite(p.life),
+          )
+          .slice(0, 100)
+      : [];
     this.gold = Math.floor(finite(s.gold, 0, 1e15, 20));
     this.hp = finite(s.hp, 1, 100, 100);
     this.kills = finite(s.kills, 0, 1e9);
@@ -897,7 +1156,14 @@ export class Game {
     this.nextId = Math.max(
       1,
       finite(s.nextId, 1, 1e12),
-      ...["enemies", "allies", "coins", "projectiles"].flatMap((k) =>
+      ...[
+        "enemies",
+        "allies",
+        "coins",
+        "projectiles",
+        "hazards",
+        "hostileShots",
+      ].flatMap((k) =>
         this[k].map((p) => (Number.isInteger(p.id) ? p.id + 1 : 1)),
       ),
     );

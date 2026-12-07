@@ -6,7 +6,7 @@ Un incremental de defensa en 3D: dirige al comandante, reúne oro, construye un 
 
 **Explora y combate → recoge oro → mejora producción y defensa → supera jefes → consigue coronas de prestigio → empieza un reino más potente.**
 
-Las oleadas continúan sin final prefijado. Hay un jefe cada cinco oleadas y aparecen enemigos rápidos, soldados y brutos. El daño y el botín escalan con la oleada; la cantidad de enemigos simultáneos se limita para contener el coste de renderizado.
+Las oleadas continúan sin final prefijado. Cada cinco aparece un jefe. Las composiciones alternan patrullas, flancos, formaciones con escudos, saqueos y asedios. La salud crece más despacio; las nuevas amenazas dependen del movimiento, la prioridad de objetivos y las ventanas de ataque.
 
 ## Construcciones
 
@@ -67,9 +67,41 @@ El guardado automático conserva el estado del reino: enemigos, proyectiles, bot
 
 - `core.mjs`: simulación, economía, logros, guardado y prestigio.
 - `world.mjs`: geometría compartida, colisiones y navegación.
+- `tactics.mjs`: familias de enemigos, oleadas y comportamientos tácticos.
 - `game.js`: escena Three.js, animaciones, controles, audio y paneles.
 - `style.css` / `index.html`: interfaz y adaptación a móvil.
 - `sw.js` / `manifest.webmanifest`: caché offline e instalación cuando el navegador lo permite.
 - `vendor/three.module.js`: Three.js 0.170.0, incluido bajo licencia MIT.
 
 Requiere WebGL y un navegador moderno. El sonido viene desactivado; se activa desde la pausa. El rendimiento gráfico debe revisarse en dispositivos reales: las pruebas de simulación no validan la GPU ni la respuesta táctil física.
+
+
+## Combate táctico y dificultad
+
+| Enemigo | Silueta y color | Comportamiento | Respuesta |
+| --- | --- | --- | --- |
+| Soldado | Rojo, espada y broquel | Avanza hacia la retaguardia | Tropas y defensa de la puerta |
+| Corredor | Pequeño, ocre y penacho | Entra por los flancos con velocidad | Cubrir los accesos y recolocarse |
+| Escudero | Gran escudo de acero y rojo oscuro | Reduce un 75% las flechas de frente; gira despacio | Flanquear, balista o Llamada real |
+| Hostigador | Capucha violeta, arco y carcaj | Mantiene distancia y dispara a una posición anunciada | Esquivar el tiro y acortar distancia |
+| Ariete | Gris, hombros grandes y martillo | Anuncia una carga en línea; chocar lo aturde | Apartarse y aprovechar su recuperación |
+| Saboteador | Verde, mochila y herramientas | Busca la mina y corta la producción durante 8 segundos | Interrumpirlo o eliminarlo; no destruye el oro guardado |
+| Señor carmesí | Corona y armadura grande | Alterna áreas, salvas, refuerzos y cargas; acelera a media salud | Salir de las marcas y atacar en recuperación |
+
+Las marcas del suelo muestran el área o la línea de un ataque antes de ejecutarse. Las flechas enemigas tienen una trayectoria fija: no persiguen al comandante. Llamada real interrumpe los ataques anunciados, cancela cargas y deja a los enemigos temporalmente vulnerables. Matar al emisor cancela sus ataques pendientes. Los refuerzos de cada jefe están limitados a seis.
+
+La dificultad se elige al iniciar un reino:
+
+| Modo | Presión |
+| --- | --- |
+| Exploración | Menos enemigos, más tiempo para reaccionar, proyectiles más lentos y menos daño |
+| Frontera | Equilibrio por defecto |
+| Asedio | Más enemigos, menor intervalo entre entradas, proyectiles más rápidos y avisos más cortos |
+
+La dificultad **no multiplica la salud** de los enemigos. El guardado conserva el modo, las marcas pendientes, los proyectiles hostiles y el estado de sabotaje.
+
+## Presentación
+
+El campo de batalla evita los mensajes repetidos: no hay banners al construir, recoger cofres, completar oleadas o desbloquear logros. El logro se señala con un pulso en el botón de Reino. La producción, la velocidad, las instrucciones y el bestiario se consultan en el menú. Al permanecer sobre una mejora solo aparecen nombre, nivel y progreso de pago. Las barras de salud enemigas se muestran al recibir daño; los jefes las mantienen visibles.
+
+Cada familia de edificios tiene materiales y silueta propios: forja de terracota, cuartel azul, establos de madera con caballos, tienda médica clara, mina con vía y vagoneta, balista y almacén. En niveles 3 y 6 se incorporan cambios visuales específicos: refuerzos, cubierta de piedra, toldos, soportes, grúa, camas o armas reforzadas. Los elementos principales siguen usando la geometría compartida para las colisiones.

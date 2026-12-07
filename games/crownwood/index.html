@@ -69,13 +69,13 @@
         <div class="health-track"><i id="base-health"></i></div>
         <button id="early-wave" class="early-wave">Adelantar oleada</button>
       </div>
-      <div id="achievement-toast" role="status" aria-live="polite"></div>
-      <div class="economy-hud">
+      <div id="achievement-toast" hidden role="status" aria-live="polite"></div>
+      <div class="economy-hud" hidden>
         <span id="mine-status">◆ Mina sin construir</span
         ><span id="speed-status">» 6.8 m/s</span>
       </div>
-      <div id="announcement" aria-live="polite"></div>
-      <div id="objective">
+      <div id="announcement" hidden></div>
+      <div id="objective" hidden>
         <span class="objective-dot"></span
         ><span id="objective-text"
           >Recoge oro y acércate a una zona de mejora</span
@@ -101,7 +101,7 @@
         </button>
       </div>
       <div id="joystick" aria-hidden="true"><div id="stick"></div></div>
-      <div class="desktop-hint">
+      <div class="desktop-hint" hidden>
         <kbd>W</kbd><span><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span
         ><small>MOVER</small>
       </div>
@@ -120,6 +120,13 @@
         </p>
         <button id="play" class="primary">
           <span>Defender Crownwood</span><b>⚔</b></button
+        ><label class="difficulty-label"
+          >Dificultad
+          <select id="difficulty">
+            <option value="relaxed">Exploración</option>
+            <option value="normal" selected>Frontera</option>
+            <option value="hard">Asedio</option>
+          </select></label
         ><button id="continue" class="secondary" hidden>
           Continuar campaña
         </button>
@@ -205,6 +212,15 @@
         >
           Dinastía
         </button>
+        <button
+          role="tab"
+          data-tab="enemies"
+          id="tab-enemies"
+          aria-controls="panel-enemies"
+          aria-selected="false"
+        >
+          Enemigos
+        </button>
       </div>
       <section
         id="panel-buildings"
@@ -231,6 +247,59 @@
           Los logros se conservan al reiniciar y al fundar una nueva dinastía.
         </p>
         <div id="achievement-list"></div>
+      </section>
+      <section
+        id="panel-enemies"
+        role="tabpanel"
+        aria-labelledby="tab-enemies"
+        hidden
+      >
+        <p id="wave-guide"></p>
+        <div class="enemy-guide">
+          <article>
+            <strong>Corredor · ocre y pequeño</strong>
+            <p>
+              Entra por los flancos. Una atalaya cubre la puerta mientras
+              exploras.
+            </p>
+          </article>
+          <article>
+            <strong>Escudero · escudo de acero</strong>
+            <p>
+              Bloquea el 75% del daño frontal de flechas. Rodéalo, usa la
+              balista o interrúmpelo con Llamada real.
+            </p>
+          </article>
+          <article>
+            <strong>Hostigador · capucha violeta</strong>
+            <p>
+              Retrocede y dispara a una posición fija. Esquiva el tiro y acorta
+              distancia; no persigue con la flecha.
+            </p>
+          </article>
+          <article>
+            <strong>Ariete · gris, hombros y martillo</strong>
+            <p>
+              Marca una línea antes de cargar. Sal de ella: si choca se queda
+              aturdido.
+            </p>
+          </article>
+          <article>
+            <strong>Saboteador · verde y mochila</strong>
+            <p>
+              Busca la mina y la paraliza durante 8 segundos. Conservas el oro
+              almacenado.
+            </p>
+          </article>
+          <article>
+            <strong>Señor carmesí · corona y armadura</strong>
+            <p>
+              Alterna golpes de área, salvas, refuerzos y cargas. A media salud
+              acelera. Interrumpe con Llamada real y aprovecha sus
+              recuperaciones.
+            </p>
+          </article>
+        </div>
       </section>
       <section
         id="panel-dynasty"

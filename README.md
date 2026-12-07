@@ -20,7 +20,7 @@
 
 ### ♛ Crownwood · La última frontera
 
-**Incremental · Defensa 3D · Oleadas sin fin · Dinastías**
+**Incremental · Defensa 3D · Oleadas sin fin · Dinastías · Combate táctico**
 
 <a href="https://sergiolms.github.io/fake-ad-games/games/crownwood/"><img src="./games/crownwood/cover.svg" alt="Crownwood: un reino en miniatura entre pinos, arqueros y monedas" width="720"></a>
 
@@ -42,7 +42,7 @@ La compra de mejoras es gradual. Puedes dejar una inversión a medias y volver; 
 > Prototipo jugable. Gráficos originales creados con geometría 3D; las capturas del anuncio se usaron como referencia de mecánicas. No contiene recursos, marcas ni código del juego anunciado.
 
 
-**El reino ahora es incremental:** establos para correr más, mina de producción creciente, enfermería, balista e intendencia; diez logros persistentes; cofres de exploración; bonificación por adelantar oleadas y coronas para mejorar futuras dinastías. El panel de Reino permite consultar precios, marcar ubicaciones y recuperar inversiones. [Economía, límites y fórmulas](./games/crownwood/README.md).
+**El reino ahora es incremental:** establos para correr más, mina de producción creciente, enfermería, balista e intendencia; diez logros persistentes; cofres de exploración; bonificación por adelantar oleadas y coronas para mejorar futuras dinastías. El panel de Reino permite consultar precios, marcar ubicaciones y recuperar inversiones. La pantalla de combate se mantiene limpia; un bestiario en el menú explica cómo contrarrestar a los siete tipos de enemigos. Las construcciones evolucionan visualmente y los ataques peligrosos se anuncian sobre el suelo. Hay tres modos de dificultad que ajustan la presión sin aumentar la salud enemiga. [Economía, límites y fórmulas](./games/crownwood/README.md).
 
 ## Controles
 
