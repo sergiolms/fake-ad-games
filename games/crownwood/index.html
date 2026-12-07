@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#182e2a"><meta name="description" content="Dirige a tus arqueros, reúne oro y defiende Crownwood. Un pequeño reino, una última oportunidad.">
+  <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icon.svg"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css">
+  <title>Crownwood · Fake Ad Games</title>
+</head>
+<body>
+  <canvas id="world" aria-label="Campo de batalla de Crownwood"></canvas>
+  <div class="vignette"></div>
+  <header id="hud">
+    <a class="brand" href="../../" aria-label="Volver a Fake Ad Games"><span class="brand-mark">♜</span><span>CROWNWOOD<small>LA ÚLTIMA FRONTERA</small></span></a>
+    <div class="resources"><div class="resource"><span class="coin-icon">♛</span><strong id="gold">8</strong><small>ORO</small></div><div class="resource troop"><span>⚑</span><strong id="troops">3</strong><small>ARQUEROS</small></div></div>
+    <button id="pause" class="icon-btn" aria-label="Pausar partida" title="Pausar (Esc)">Ⅱ</button>
+  </header>
+  <section id="game-ui" hidden>
+    <div class="mission"><div class="wave-label"><span id="wave">PREPARA LA DEFENSA</span><span id="wave-count">01 / 05</span></div><div class="wave-track"><i id="wave-progress"></i></div><div class="base-label"><span>♜ Fortaleza</span><span id="base-value">100%</span></div><div class="health-track"><i id="base-health"></i></div></div>
+    <div id="announcement" aria-live="polite"></div>
+    <div id="objective"><span class="objective-dot"></span><span id="objective-text">Recoge oro y acércate a una zona de mejora</span></div>
+    <div id="context" hidden><span id="context-name">Reclutar</span><span id="context-detail">Quédate aquí para invertir oro</span><div class="deposit-track"><i id="deposit-progress"></i></div></div>
+    <div class="bottom-ui"><div class="commander"><span>✦</span><div><small>COMANDANTE</small><div class="hero-track"><i id="hero-health"></i></div></div><b id="hero-value">100</b></div><button id="ability" aria-label="Usar Llamada real" class="ability"><span>✧</span><b id="ability-text">LLAMADA REAL</b><small>ESPACIO</small></button></div>
+    <div id="joystick" aria-hidden="true"><div id="stick"></div></div>
+    <div class="desktop-hint"><kbd>W</kbd><span><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><small>MOVER</small></div>
+    <div id="minimap"><canvas id="map" width="120" height="150" aria-label="Minimapa"></canvas><span>N</span></div>
+  </section>
+  <section id="menu" class="scrim">
+    <div class="intro"><span class="eyebrow"><i></i> FAKE AD GAMES / VOL. 01</span><h1>Un pequeño reino.<br>Una <em>última</em><br>oportunidad.</h1><p>Reúne a tus arqueros. Fortifica la frontera.<br>Haz que cada moneda cuente.</p><button id="play" class="primary"><span>Defender Crownwood</span><b>⚔</b></button><button id="continue" class="secondary" hidden>Continuar campaña</button><div class="intro-meta"><span>5 OLEADAS</span><i></i><span>UN SOLO REY</span><i></i><span>CERO ANUNCIOS</span></div></div>
+    <div class="intro-caption"><span>EL BOSQUE NO VA A DEFENDERSE SOLO</span><div class="line"></div></div>
+    <a class="collection-link" href="../../">La colección</a>
+  </section>
+  <dialog id="pause-menu"><span class="eyebrow">UN RESPIRO, MAJESTAD</span><h2>El reino espera.</h2><p>Mueve al comandante y tus arqueros dispararán solos. Recoge el oro y permanece sobre las zonas para comprar mejoras.</p><div class="help-grid"><span><b>WASD / flechas</b>Mover</span><span><b>Arrastrar el suelo</b>Joystick táctil</span><span><b>Espacio / ✧</b>Llamada real</span><span><b>ESC / Ⅱ</b>Pausar</span></div><button id="resume" class="primary">Volver al frente</button><button id="sound" class="secondary">Sonido: desactivado</button><button id="restart" class="secondary">Nueva campaña</button><a href="../../" class="exit-link">Volver a la colección</a></dialog>
+  <dialog id="end-menu"><span id="end-eyebrow" class="eyebrow">EL BOSQUE RECUERDA</span><h2 id="end-title">El reino ha caído.</h2><p id="end-copy">Todo gran rey necesita una segunda partida.</p><div class="end-stats"><span><b id="end-wave">1</b>OLEADAS</span><span><b id="end-kills">0</b>ENEMIGOS</span><span><b id="end-time">0:00</b>TIEMPO</span></div><button id="retry" class="primary">Una nueva oportunidad</button><a href="../../" class="exit-link">Volver a la colección</a></dialog>
+  <div id="loading"><span class="brand-mark">♜</span><p>Preparando la frontera…</p></div>
+  <div id="error" hidden><h2>No se pudo abrir el reino</h2><p>Este juego necesita WebGL. Prueba con un navegador actualizado y la aceleración gráfica activada.</p><a href="../../">Volver a la colección</a></div>
+  <script type="module" src="./game.js"></script>
+</body></html>
