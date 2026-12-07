@@ -20,9 +20,11 @@
 
 ### ♛ Crownwood · La última frontera
 
+**Incremental · Defensa 3D · Oleadas sin fin · Dinastías**
+
 <a href="https://sergiolms.github.io/fake-ad-games/games/crownwood/"><img src="./games/crownwood/cover.svg" alt="Crownwood: un reino en miniatura entre pinos, arqueros y monedas" width="720"></a>
 
-**Un pequeño reino. Una última oportunidad.** Lleva a tu comandante al frente, reúne oro y sobrevive a cinco oleadas. La última trae un invitado bastante poco diplomático.
+**Un pequeño reino. Una última oportunidad.** Lleva a tu comandante al frente, reúne oro, construye y progresa por oleadas sin final prefijado. Cada cinco llega un jefe; al superarlo puedes fundar una dinastía y conseguir mejoras permanentes.
 
 | Mecánica | Cómo funciona |
 | --- | --- |
@@ -33,11 +35,14 @@
 | Fortifica | Construye y mejora la **ATALAYA**, aumenta el daño en la **FORJA** y **REPARA** la fortaleza. |
 | Resiste | Usa **Llamada real** para dañar y empujar enemigos cercanos. Se recarga en 12 segundos. |
 
-La compra de mejoras es gradual. Puedes dejar una inversión a medias y volver; si cambias de zona, se devuelve el oro pendiente. La campaña guarda puntos de control al construir y al completar oleadas. Al continuar se reinicia la oleada que estuviera en curso; no se guarda cada enemigo ni cada moneda. El guardado es local al navegador y al dispositivo.
+La compra de mejoras es gradual. Puedes dejar una inversión a medias y volver; si cambias de zona, se devuelve el oro pendiente. El guardado automático conserva enemigos, monedas, cofres, tiempos e inversiones. Se migran las partidas anteriores. La mina acumula hasta dos horas de producción al volver. Todo el progreso es local al navegador y al dispositivo.
 
 **[Jugar a Crownwood](https://sergiolms.github.io/fake-ad-games/games/crownwood/)** · [Código](./games/crownwood/) · [Notas del juego](./games/crownwood/README.md)
 
 > Prototipo jugable. Gráficos originales creados con geometría 3D; las capturas del anuncio se usaron como referencia de mecánicas. No contiene recursos, marcas ni código del juego anunciado.
+
+
+**El reino ahora es incremental:** establos para correr más, mina de producción creciente, enfermería, balista e intendencia; diez logros persistentes; cofres de exploración; bonificación por adelantar oleadas y coronas para mejorar futuras dinastías. El panel de Reino permite consultar precios, marcar ubicaciones y recuperar inversiones. [Economía, límites y fórmulas](./games/crownwood/README.md).
 
 ## Controles
 
@@ -45,6 +50,7 @@ La compra de mejoras es gradual. Puedes dejar una inversión a medias y volver; 
 | --- | --- | --- |
 | Mover | Arrastra sobre el escenario: aparece un joystick donde apoyas el dedo | WASD o flechas; también puedes arrastrar con el ratón |
 | Llamada real | Botón **✧** | Espacio o botón **✧** |
+| Reino, construcciones y logros | Botón **♛** | L o botón **♛** |
 | Pausar y ver ayuda | Botón **Ⅱ** | Escape o botón **Ⅱ** |
 | Comprar mejoras | Permanece sobre la zona | Permanece sobre la zona |
 
@@ -66,7 +72,7 @@ Abre `http://localhost:8080`. Usa un servidor HTTP: los módulos ES no funcionan
 npm test
 ```
 
-La simulación de Crownwood vive en `core.mjs`, separada del renderizado. Las pruebas cubren economía, compras parciales, combate, cooldown, derrota, victoria, movimiento y recuperación de partidas. GitHub Actions las ejecuta en cada push a `main` y en cada pull request.
+La simulación de Crownwood vive en `core.mjs`, separada del renderizado; `world.mjs` comparte geometría, colisiones y navegación. Las pruebas cubren compras, producción offline, cofres, oleadas, combate, prestigio, bonificaciones permanentes, logros, colisiones y migración del guardado. GitHub Actions las ejecuta en cada push a `main` y en cada pull request.
 
 ## Publicar en GitHub Pages
 
@@ -91,7 +97,8 @@ fake-ad-games/
 │       ├── index.html           # Pantalla de juego y menús
 │       ├── style.css            # HUD y adaptación a móvil
 │       ├── game.js              # Escena 3D, entrada, audio y UI
-│       ├── core.mjs             # Simulación independiente
+│       ├── core.mjs             # Simulación, economía y prestigio
+│       ├── world.mjs            # Colisiones y navegación
 │       ├── sw.js                # Caché offline de este juego
 │       └── vendor/              # Three.js y su licencia MIT
 ├── tests/                       # Pruebas de simulación

@@ -1,5 +1,5 @@
-const CACHE='crownwood-v1';
-const FILES=['./','./index.html','./style.css','./game.js','./core.mjs','./icon.svg','./manifest.webmanifest','./vendor/three.module.js'];
+const CACHE='crownwood-v2';
+const FILES=['./','./index.html','./style.css','./game.js','./core.mjs','./world.mjs','./icon.svg','./manifest.webmanifest','./vendor/three.module.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('crownwood-')&&k!==CACHE).map(k=>caches.delete(k))))));
 self.addEventListener('fetch',event=>{
